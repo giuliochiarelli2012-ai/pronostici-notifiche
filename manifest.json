@@ -1,6 +1,6 @@
 {
-  "name": "Pronostici Serie A · Notifiche",
-  "short_name": "Pronostici",
+  "name": "Notifiche Pronostici Serie A",
+  "short_name": "Notifiche",
   "description": "Gol, risultati e promemoria dei pronostici con gli amici.",
   "display": "standalone",
   "background_color": "#053a24",

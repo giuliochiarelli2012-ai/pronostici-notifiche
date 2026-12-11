@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pronostici">
+<meta name="apple-mobile-web-app-title" content="Notifiche">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b5d3b">
 <style>
@@ -64,6 +64,12 @@ ul.pl li{margin:6px 0}
   var UA = navigator.userAgent || "";
   var IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var STANDALONE = window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  /* Aperta dal pulsante dell'app dei pronostici: se su iPhone quell'app e' un'icona della Home, la paginetta si apre in una
+     finestrella dentro di lei (con la X in alto e la bussola in basso). Li' le notifiche non si possono attivare: si passa a Safari. */
+  var REF = "";
+  try { REF = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
+  var INAPP = IOS && STANDALONE && /(^|\.)(googleusercontent\.com|google\.com)$/.test(REF);
+  var COMPASS = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>';
   var BASE = location.pathname.replace(/[^\/]*$/, "");
   var WHO = null, OS = null, cbn = 0;
   var SHARE = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
@@ -99,7 +105,7 @@ ul.pl li{margin:6px 0}
       if (!w || !w.ok) return problem(w && w.e);
       WHO = w;
       if (GO && !IOS && !STANDALONE && w.link) { location.replace(w.link); return; }        /* dal clic su una notifica: dritto all'app */
-      if (IOS && !STANDALONE) return iosHome();
+      if (IOS && (!STANDALONE || INAPP)) return iosHome();
       return loadOneSignal().then(render, function (e) {
         show(card("<h2>Servizio notifiche non raggiungibile</h2><p>" + esc(e && e.message ? e.message : e) + ".</p><p class=\"mu\">Controlla la connessione e riprova.</p><button class=\"btn\" id=\"rt\">Riprova</button>"));
         $("rt").onclick = function () { location.reload(); };
@@ -133,10 +139,13 @@ ul.pl li{margin:6px 0}
   }
 
   function iosHome() {
-    show(card("<h2>Ciao " + esc(WHO.nick) + "!</h2><p>Su iPhone le notifiche arrivano solo dall'<b>icona sulla schermata Home</b>. Ci vuole un minuto, una volta sola:</p>" +
-      "<ol class=\"st\"><li>Tocca <b>Condividi</b> " + SHARE + " (su iOS 26 lo trovi dopo aver toccato <b>«···»</b>).</li>" +
+    show(card("<h2>Ciao " + esc(WHO.nick) + "!</h2>" +
+      (INAPP ? "<p>Questa pagina è aperta <b>dentro l'app dei pronostici</b> (vedi la ✕ in alto): da qui l'iPhone non permette le notifiche. Ci vuole un minuto, una volta sola:</p>"
+             : "<p>Su iPhone le notifiche arrivano solo dall'<b>icona sulla schermata Home</b>. Ci vuole un minuto, una volta sola:</p>") +
+      "<ol class=\"st\">" + (INAPP ? "<li>Tocca la <b>bussola</b> " + COMPASS + " in basso a destra: la pagina si apre in <b>Safari</b>.</li>" : "") +
+      "<li>Tocca <b>Condividi</b> " + SHARE + " (su iOS 26 lo trovi dopo aver toccato <b>«···»</b>).</li>" +
       "<li>Scegli <b>«Aggiungi alla schermata Home»</b>, lascia acceso «Apri come app web» se c'è, poi tocca <b>Aggiungi</b>.</li>" +
-      "<li>Apri la nuova icona <b>Pronostici</b> dalla schermata Home e tocca <b>«Attiva notifiche»</b>.</li></ol>" +
+      "<li>Apri la nuova icona <b>Notifiche</b> (la campanella verde) dalla schermata Home: si apre a tutto schermo, senza ✕. Tocca <b>«Attiva notifiche»</b> e poi <b>«Consenti»</b>.</li></ol>" +
       "<p class=\"mu\">Non trovi «Aggiungi alla schermata Home»? Apri questa pagina con <b>Safari</b>. Serve iOS 16.4 o più recente.</p>" +
       "<button class=\"btn alt\" id=\"cp\">Copia il mio link (serve solo se l'icona te lo chiede)</button><p class=\"mu\" id=\"msg\"></p>"));
     $("cp").onclick = function () {
@@ -183,7 +192,9 @@ ul.pl li{margin:6px 0}
     else offScreen();
   }
   function unblock() {
-    return IOS ? "<p>Su iPhone apri <b>Impostazioni</b> → <b>Notifiche</b>, cerca <b>Pronostici</b> e accendi <b>Consenti notifiche</b>. Poi chiudi l'icona Pronostici (scorrila via dalle app aperte), riaprila e tocca «Riprova».</p><p class=\"mu\">Se nell'elenco delle notifiche «Pronostici» non c'è, cancella l'icona dalla schermata Home, aggiungila di nuovo da Safari e tocca «Attiva notifiche».</p>"
+    return IOS ? "<p><b>Se in alto vedi una ✕ e l'indirizzo della pagina</b>, sei dentro un'altra app: tocca la bussola " + COMPASS + " in basso a destra, in Safari tocca Condividi → «Aggiungi alla schermata Home», poi apri la nuova icona <b>Notifiche</b> e tocca «Attiva notifiche».</p>" +
+      "<p>Se invece sei già nell'icona della Home: apri <b>Impostazioni</b> → <b>Notifiche</b>, cerca l'icona di questa pagina (<b>Notifiche</b> o <b>Pronostici</b>) e accendi <b>Consenti notifiche</b>, poi chiudi e riapri l'icona e tocca «Riprova».</p>" +
+      "<p class=\"mu\">Se nell'elenco delle notifiche non c'è, cancella l'icona dalla schermata Home, aggiungila di nuovo da Safari e tocca «Attiva notifiche».</p>"
       : "<p>Tocca il lucchetto accanto all'indirizzo → <b>Notifiche</b> → <b>Consenti</b>, poi ricarica la pagina e tocca «Riprova».</p>";
   }
   function offScreen() {
@@ -236,23 +247,40 @@ ul.pl li{margin:6px 0}
   function onScreen(first) {
     var L = (WHO.last || []).map(function (x) { return "<li><b>" + esc(x.ti) + "</b>" + esc(x.b).replace(/\n/g, "<br>") + "<br><small>" + esc(when(x.t)) + "</small></li>"; }).join("");
     show(card("<h2 class=\"ok\">✅ Notifiche attive</h2><p>" + (first ? "Fatto! Ti mando subito una notifica di prova." : "Ciao " + esc(WHO.nick) + ", su questo telefono le notifiche sono attive.") + "</p>" +
-      (IOS ? "<p class=\"mu\">Lascia l'icona Pronostici sulla schermata Home: se la cancelli le notifiche si fermano.</p>" : "") +
+      (IOS ? "<p class=\"mu\">Lascia l'icona Notifiche sulla schermata Home: se la cancelli le notifiche si fermano.</p>" : "") +
       (WHO.link ? "<a class=\"btn\" href=\"" + esc(WHO.link) + "\" target=\"_blank\" rel=\"noopener\">Apri i pronostici</a>" : "") +
       "<button class=\"btn alt\" id=\"pv\">Mandami una prova</button><p class=\"mu\" id=\"msg\"></p>") +
       (L ? card("<h2>Ultimi avvisi</h2><ul class=\"last\">" + L + "</ul>") : ""));
     $("pv").onclick = function () { test(0); };
     if (first) setTimeout(function () { test(0); }, 1500);
   }
-  function test(n) {
-    var m = $("msg");
-    if (!m) return;
-    m.textContent = "Invio la prova…";
+  /* Esito della prova. Se il problema e' del server (la chiave di OneSignal) lo si dice chiaro: il telefono non c'entra. */
+  function say(h, bad) { var m = $("msg"); if (!m) return; m.className = bad ? "err" : "mu"; m.innerHTML = h; }
+  function details() {
+    try {
+      var ps = OS.User.PushSubscription;
+      return "<br><small class=\"mu\">Dettagli: permesso " + (OS.Notifications.permission ? "sì" : "no") + " · iscrizione " + (ps.optedIn ? "sì" : "no") +
+        (ps.id ? " " + esc(String(ps.id).slice(0, 8)) : "") + " · " + esc(WHO.ext) + "</small>";
+    } catch (e) { return ""; }
+  }
+  var FIX_KEY = "Chi gestisce il gioco deve creare una chiave nuova su OneSignal (Settings → Keys & IDs → Add Key) e incollarla nel sito dei pronostici, in ⚙ → Notifiche sul telefono.";
+  function test(n, w) {
+    if (!$("msg")) return;
+    if (!n) say("Invio la prova…");
     api({ nt: "test" }).then(function (r) {
-      if (r && r.ok && r.sent) m.textContent = "Prova mandata: arriva tra pochi secondi.";
-      else if (r && r.ok && n < 3) setTimeout(function () { test(n + 1); }, 4000);            /* il telefono si sta ancora collegando */
-      else if (r && r.e === "ASPETTA") m.textContent = "Aspetta qualche secondo e riprova.";
-      else m.textContent = "Il telefono non risulta ancora collegato: riprova tra un minuto.";
-    }, function () { m.textContent = "Server non raggiungibile: riprova."; });
+      r = r || {};
+      if (r.ok && r.sent) return say("Prova mandata: arriva tra pochi secondi." + (IOS ? "<br><small>Non la vedi? Chiudi l'icona e guarda nel Centro notifiche (scorri giù dall'alto); controlla anche che «Full immersion» sia spenta.</small>" : ""));
+      if (r.e === "CHIAVE") return say("<b>Il telefono è a posto:</b> è OneSignal che non accetta la chiave salvata nel sito dei pronostici, quindi non parte niente. " + FIX_KEY, 1);
+      if (r.ok && r.err && !r.noSub) return say("<b>Il telefono è a posto:</b> è OneSignal che ha rifiutato l'invio, di solito per la chiave salvata nel sito dei pronostici. " + FIX_KEY, 1);   /* server 9.0 */
+      if (r.e === "ONESIGNAL") return say("<b>Il telefono è a posto:</b> OneSignal adesso non ha accettato l'invio (errore " + esc(r.c || "?") + "). Riprova tra qualche minuto; se continua, chi gestisce il gioco trova il motivo in ⚙ → Notifiche sul telefono.", 1);
+      if (r.ok && n < 3) { say("Il telefono si sta ancora collegando a OneSignal, riprovo…"); setTimeout(function () { test(n + 1); }, 5000); return; }
+      if (r.ok) return say("Il telefono non risulta ancora collegato. Chiudi l'icona, riaprila e tocca di nuovo «Mandami una prova» tra un minuto." + details(), 1);
+      if (r.e === "ASPETTA" && r.s) return say("Prova già mandata: guarda le notifiche. Puoi chiederne un'altra tra un minuto e mezzo.");
+      if (r.e === "ASPETTA" && n && (w || 0) < 5) { setTimeout(function () { test(n, (w || 0) + 1); }, 5000); return; }   /* server 9.0: tra due prove vuole 15 secondi */
+      if (r.e === "ASPETTA") return say("Aspetta qualche secondo e riprova.");
+      if (r.e) return problem(r.e);
+      say("Prova non riuscita: riprova tra un minuto.", 1);
+    }, function () { say("Server non raggiungibile: controlla la connessione e riprova.", 1); });
   }
 
   var qs = Q.get("s"), qt = Q.get("t"), prevS = LS.get("s");
