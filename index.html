@@ -23,7 +23,8 @@ header .w{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px
 header img{width:44px;height:44px;border-radius:12px;flex:none}
 header h1{margin:0;font-size:22px;line-height:1.1}
 header p{margin:3px 0 0;font-size:14px;opacity:.85}
-main{max-width:520px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 28px)}
+main{max-width:520px;margin:0 auto;padding:16px 16px 4px}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:0 16px calc(env(safe-area-inset-bottom) + 24px)}
 .cd{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px;margin-bottom:14px}
 h2{margin:0 0 8px;font-size:19px;line-height:1.25}
 p{margin:8px 0}
@@ -49,6 +50,7 @@ ul.pl li{margin:6px 0}
 <body>
 <header><div class="w"><img src="icon-192.png" alt=""><div><h1>Notifiche</h1><p>Pronostici Serie A</p></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
+<footer>Paginetta notifiche · versione 5</footer>
 <script>
 (function () {
   "use strict";
@@ -57,7 +59,10 @@ ul.pl li{margin:6px 0}
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
-  var SRV_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^\/?#]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+  var GAS_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^\/?#]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+  /* 5: anche il sito acceso su un computer (Tailscale, Cloudflare, DuckDNS), solo in https e solo l'indirizzo della lega */
+  var CASA_RE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:ts\.net|trycloudflare\.com|duckdns\.org)\/(?:l\/[A-Z2-9]{4,8}\/)?$/;
+  function okSrv(s) { return GAS_RE.test(s || "") || CASA_RE.test(s || ""); }
   var TOK_RE = /^[0-9a-f]{8}\.[A-Za-z0-9_-]{16}$/;
   var Q = new URLSearchParams(location.search);
   var S = "", T = "", GO = Q.get("go") === "1";
@@ -68,10 +73,10 @@ ul.pl li{margin:6px 0}
      finestrella dentro di lei (con la X in alto e la bussola in basso). Li' le notifiche non si possono attivare: si passa a Safari. */
   var REF = "";
   try { REF = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) {}
-  var INAPP = IOS && STANDALONE && /(^|\.)(googleusercontent\.com|google\.com)$/.test(REF);
+  var INAPP = IOS && STANDALONE && !!REF && REF !== location.hostname;
   var COMPASS = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>';
   var BASE = location.pathname.replace(/[^\/]*$/, "");
-  var WHO = null, OS = null, cbn = 0;
+  var WHO = null, OS = null, cbn = 0, OFF = "";
   var SHARE = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -79,7 +84,7 @@ ul.pl li{margin:6px 0}
   function show(h) { $("app").innerHTML = h; }
   function when(t) { try { return new Date(t).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function useLink(s, t) {
-    if (!SRV_RE.test(s || "") || !TOK_RE.test(t || "")) return false;
+    if (!okSrv(s) || !TOK_RE.test(t || "")) return false;
     S = s; T = t; LS.set("s", s); LS.set("t", t);
     return true;
   }
@@ -98,22 +103,37 @@ ul.pl li{margin:6px 0}
     });
   }
 
+  function keep(w) { LS.set("w", JSON.stringify({ s: S, t: T, nick: w.nick, app: w.app, ext: w.ext, link: w.link, on: w.on, last: w.last })); }
+  function kept() { try { var w = JSON.parse(LS.get("w") || "null"); return w && w.s === S && w.t === T && w.app && w.ext ? w : null; } catch (e) { return null; } }
+  function down(msg) {
+    var casa = CASA_RE.test(S);
+    show(card("<h2>" + (casa ? "Il sito dei pronostici non risponde" : "Server non raggiungibile") + "</h2>" +
+      (casa ? "<p>Forse è spento il computer che tiene acceso il sito, oppure manca la connessione. Riprova più tardi.</p>" : "") +
+      "<p class=\"mu\">" + esc(msg) + ". Controlla la connessione.</p><button class=\"btn\" id=\"rt\">Riprova</button>"));
+    $("rt").onclick = start;
+  }
   function start() {
     if (!S || !T) return noLink();
+    OFF = "";
     show(card('<p class="mu">Un attimo…</p>'));
     api({ nt: "who" }).then(function (w) {
       if (!w || !w.ok) return problem(w && w.e);
-      WHO = w;
+      WHO = w; keep(w);
       if (GO && !IOS && !STANDALONE && w.link) { location.replace(w.link); return; }        /* dal clic su una notifica: dritto all'app */
+      ready();
+    }, function (e) {
+      var k = kept();
+      if (!k || (IOS && (!STANDALONE || INAPP))) return down(e.message);
+      WHO = k; OFF = e.message || "non risponde";
+      ready();
+    });
+  }
+  function ready() {
       if (IOS && (!STANDALONE || INAPP)) return iosHome();
       return loadOneSignal().then(render, function (e) {
         show(card("<h2>Servizio notifiche non raggiungibile</h2><p>" + esc(e && e.message ? e.message : e) + ".</p><p class=\"mu\">Controlla la connessione e riprova.</p><button class=\"btn\" id=\"rt\">Riprova</button>"));
         $("rt").onclick = function () { location.reload(); };
       });
-    }, function (e) {
-      show(card("<h2>Server non raggiungibile</h2><p class=\"mu\">" + esc(e.message) + ". Controlla la connessione.</p><button class=\"btn\" id=\"rt\">Riprova</button>"));
-      $("rt").onclick = start;
-    });
   }
 
   function problem(e) {
@@ -157,6 +177,7 @@ ul.pl li{margin:6px 0}
   }
 
   function loadOneSignal() {
+    if (OS) return Promise.resolve();
     return new Promise(function (res, rej) {
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       var s = document.createElement("script");
@@ -188,7 +209,8 @@ ul.pl li{margin:6px 0}
   function render() {
     var st = state();
     if (st === "nosupport") show(card("<h2>Qui le notifiche non arrivano</h2><p>Questo browser non riceve notifiche. Su <b>Android</b> apri il link con <b>Chrome</b>. Su <b>iPhone</b> serve iOS 16.4 o più recente e l'icona sulla schermata Home.</p>"));
-    else if (st === "on") { relink(); onScreen(false); }
+    else if (st === "on") { if (!OFF) relink(); onScreen(false); }
+    else if (OFF) down(OFF);                                  /* per attivarle serve il sito acceso */
     else offScreen();
   }
   function unblock() {
@@ -233,7 +255,7 @@ ul.pl li{margin:6px 0}
         return api({ nt: "on", p: platform() });
       }).then(function (r) {
         if (!r || !r.ok) throw new Error(r && r.e ? r.e : "il server non ha confermato");
-        WHO.on = 1;
+        WHO.on = 1; keep(WHO);
         onScreen(true);
       });
     }).catch(function (e) {
@@ -247,6 +269,7 @@ ul.pl li{margin:6px 0}
   function onScreen(first) {
     var L = (WHO.last || []).map(function (x) { return "<li><b>" + esc(x.ti) + "</b>" + esc(x.b).replace(/\n/g, "<br>") + "<br><small>" + esc(when(x.t)) + "</small></li>"; }).join("");
     show(card("<h2 class=\"ok\">✅ Notifiche attive</h2><p>" + (first ? "Fatto! Ti mando subito una notifica di prova." : "Ciao " + esc(WHO.nick) + ", su questo telefono le notifiche sono attive.") + "</p>" +
+      (OFF ? "<p class=\"err\">Il sito dei pronostici adesso non risponde" + (CASA_RE.test(S) ? " (forse è spento il computer che lo tiene acceso)" : "") + ": le notifiche restano attive e ripartono appena torna.</p>" : "") +
       (IOS ? "<p class=\"mu\">Lascia l'icona Notifiche sulla schermata Home: se la cancelli le notifiche si fermano.</p>" : "") +
       (WHO.link ? "<a class=\"btn\" href=\"" + esc(WHO.link) + "\" target=\"_blank\" rel=\"noopener\">Apri i pronostici</a>" : "") +
       "<button class=\"btn alt\" id=\"pv\">Mandami una prova</button><p class=\"mu\" id=\"msg\"></p>") +
@@ -283,15 +306,30 @@ ul.pl li{margin:6px 0}
     }, function () { say("Server non raggiungibile: controlla la connessione e riprova.", 1); });
   }
 
-  var qs = Q.get("s"), qt = Q.get("t"), prevS = LS.get("s");
-  if (qs && qt && SRV_RE.test(qs) && TOK_RE.test(qt) && prevS && prevS !== qs) {
-    /* questo telefono era collegato a un altro sito dei pronostici: si cambia solo se lo vuoi tu */
-    show(card("<h2>Link di un altro sito</h2><p>Questo telefono riceveva le notifiche da un altro sito dei pronostici. Vuoi passare a quello di questo link?</p>" +
-      "<button class=\"btn\" id=\"yes\">Sì, passa a questo</button><button class=\"btn alt\" id=\"no\">No, resta com'era</button>"));
-    $("yes").onclick = function () { useLink(qs, qt); start(); };
-    $("no").onclick = function () { useLink(prevS, LS.get("t")); start(); };
+  var qs = Q.get("s"), qt = Q.get("t"), prevS = LS.get("s"), prevT = LS.get("t");
+  /* 5: indirizzi lasciati (dopo un trasloco, o perche' Cloudflare ne da' uno nuovo a ogni accensione) */
+  var OLD = (LS.get("old") || "").split(" ").filter(Boolean);
+  function switchTo(s, t) {
+    if (prevS && prevS !== s && OLD.indexOf(prevS) < 0) OLD.unshift(prevS);
+    OLD = OLD.filter(function (x) { return x !== s; }).slice(0, 8);
+    LS.set("old", OLD.join(" "));
+    useLink(s, t); start();
+  }
+  if (okSrv(qs) && TOK_RE.test(qt || "") && okSrv(prevS) && TOK_RE.test(prevT || "") && prevS !== qs) {
+    if (qt === prevT) {
+      /* stesso codice: e' lo stesso gioco che ha cambiato indirizzo. Si segue il link, tranne quando porta a un indirizzo gia' lasciato:
+         l'icona dell'iPhone si apre sempre con il link di quando e' stata aggiunta. Dal clic su una notifica si segue sempre. */
+      if (GO || OLD.indexOf(qs) < 0) switchTo(qs, qt);
+      else { useLink(prevS, prevT); start(); }
+    } else {
+      /* questo telefono era collegato a un altro sito dei pronostici: si cambia solo se lo vuoi tu */
+      show(card("<h2>Link di un altro sito</h2><p>Questo telefono riceveva le notifiche da un altro sito dei pronostici. Vuoi passare a quello di questo link?</p>" +
+        "<button class=\"btn\" id=\"yes\">Sì, passa a questo</button><button class=\"btn alt\" id=\"no\">No, resta com'era</button>"));
+      $("yes").onclick = function () { switchTo(qs, qt); };
+      $("no").onclick = function () { useLink(prevS, prevT); start(); };
+    }
   } else {
-    if (!useLink(qs, qt)) useLink(prevS, LS.get("t"));
+    if (!useLink(qs, qt)) useLink(prevS, prevT);
     start();
   }
 })();
