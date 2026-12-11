@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pronostici · Notifiche</title>
+<title>Pronostici Serie A</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-startup-image" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Notifiche">
+<meta name="apple-mobile-web-app-title" content="Pronostici">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#077a45">
+<meta name="theme-color" content="#0a8f50" id="tc">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -53,12 +54,40 @@ input{width:100%;margin-top:10px;padding:12px;border:1.5px solid var(--ln);borde
 input:focus{outline:2px solid var(--g);outline-offset:1px;border-color:transparent}
 ul.pl{padding-left:20px}
 ul.pl li{margin:6px 0}
+[hidden]{display:none!important}
+/* 7: il gioco a tutto schermo dentro l'icona */
+body.game{position:fixed;inset:0;overflow:hidden;background:var(--gt,#0a8f50)}
+body.game>header,body.game>footer{display:none}
+#gw{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--gt,#0a8f50)}
+#gt{flex:none;height:env(safe-area-inset-top,0px);background:var(--gt,#0a8f50);transition:background .3s}
+#gf{flex:1;display:block;width:100%;min-height:0;border:0;background:#eef3ef}
+#gb{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--gb,#ffffff);transition:background .3s}
+#gs{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(160deg,#0a8f50,#05442a);color:#fff;font:800 22px/1.1 var(--fd);letter-spacing:.05em;text-transform:uppercase;transition:opacity .3s}
+#gs img{width:112px;height:112px;border-radius:26px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+#gs em{font-style:normal;color:#b9f2cf}
+#gs i{position:relative;display:block;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}
+#gs i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:2px;background:#fff;animation:gsi 1.1s ease-in-out infinite}
+#gs.out{opacity:0;pointer-events:none}
+@keyframes gsi{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.ns{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5);animation:nsf .2s ease-out}
+.ns[hidden]{display:none}
+.nsp{width:100%;max-width:560px;max-height:calc(100% - env(safe-area-inset-top,0px) - 24px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);color:var(--tx);border-radius:22px 22px 0 0;padding:6px 0 calc(env(safe-area-inset-bottom,0px) + 14px);box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:nsu .25s ease-out}
+.nsh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 12px}
+.nsh b{font:800 24px/1 var(--fd);letter-spacing:.03em;text-transform:uppercase}
+.nsx{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:var(--card);color:var(--tx);font:600 18px/1 var(--fb);cursor:pointer}
+.nsp main{margin:0 auto;padding:0 16px}
+@keyframes nsf{from{opacity:0}}
+@keyframes nsu{from{transform:translateY(40px);opacity:.6}}
+@media (prefers-reduced-motion:reduce){#gs i::after,.ns,.nsp{animation:none}}
+.hm{display:flex;align-items:center;gap:14px;margin:4px 0 6px}
+.hm img{width:64px;height:64px;border-radius:15px;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.hm b{display:block;font:700 20px/1.1 var(--fd);letter-spacing:.03em;text-transform:uppercase}
 </style>
 </head>
 <body>
-<header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1>Notifiche</h1></div></div></header>
+<header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1 id="ht">Notifiche</h1></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
-<footer>Paginetta notifiche · versione 6</footer>
+<footer>Paginetta notifiche · versione 7</footer>
 <script>
 (function () {
   "use strict";
@@ -73,7 +102,7 @@ ul.pl li{margin:6px 0}
   function okSrv(s) { return GAS_RE.test(s || "") || CASA_RE.test(s || ""); }
   var TOK_RE = /^[0-9a-f]{8}\.[A-Za-z0-9_-]{16}$/;
   var Q = new URLSearchParams(location.search);
-  var S = "", T = "", GO = Q.get("go") === "1";
+  var S = "", T = "", GO = Q.get("go") === "1", HOME = Q.get("home") === "1", GAME = false, GW = null, GWO = "", BIP = null;
   var UA = navigator.userAgent || "";
   var IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var STANDALONE = window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -84,7 +113,10 @@ ul.pl li{margin:6px 0}
   var INAPP = IOS && STANDALONE && !!REF && REF !== location.hostname;
   var COMPASS = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>';
   var BASE = location.pathname.replace(/[^\/]*$/, "");
+  var GS_RE = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/, RGB_RE = /^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$/;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); BIP = e; var b = $("ins"); if (b) b.hidden = false; });
   var WHO = null, OS = null, cbn = 0, OFF = "";
+  var DOTS = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
   var SHARE = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -128,6 +160,8 @@ ul.pl li{margin:6px 0}
       if (!w || !w.ok) return problem(w && w.e);
       WHO = w; keep(w);
       if (GO && !IOS && !STANDALONE && w.link) { location.replace(w.link); return; }        /* dal clic su una notifica: dritto all'app */
+      if (gameOk(w)) return game(w.gl);
+      if (HOME && !STANDALONE && GAS_RE.test(S) && w.gl) return homeScreen();   /* icona unica: solo col sito Google */
       ready();
     }, function (e) {
       var k = kept();
@@ -142,6 +176,90 @@ ul.pl li{margin:6px 0}
         show(card("<h2>Servizio notifiche non raggiungibile</h2><p>" + esc(e && e.message ? e.message : e) + ".</p><p class=\"mu\">Controlla la connessione e riprova.</p><button class=\"btn\" id=\"rt\">Riprova</button>"));
         $("rt").onclick = function () { location.reload(); };
       });
+  }
+
+  /* 7: il gioco dentro l'icona. Solo dalla schermata Home, solo con un sito Google e solo col link del gioco gia' entrato. */
+  function gameOk(w) {
+    if (!STANDALONE || INAPP || !GAS_RE.test(S) || !w || typeof w.gl !== "string") return false;
+    try { var u = new URL(w.gl); return GAS_RE.test(u.origin + u.pathname) && /^[\w.%-]{10,90}$/.test(u.searchParams.get("k") || ""); } catch (e) { return false; }
+  }
+  function fromGame(w) {
+    var f = $("gf"), x = w, i;
+    try { for (i = 0; i < 5 && x; i++) { if (x === f.contentWindow) return true; if (x === x.parent) return false; x = x.parent; } } catch (e) {}
+    return false;
+  }
+  function splashOff() { var g = $("gs"); if (!g || g.className) return; g.className = "out"; setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400); }
+  function game(gl) {
+    GAME = true;
+    document.body.className = "game";
+    var app = $("app"), w = document.createElement("div");
+    w.innerHTML = '<div id="gw"><div id="gt"></div><iframe id="gf" title="Pronostici Serie A" allow="clipboard-write; web-share; fullscreen; autoplay"></iframe><div id="gb"></div></div>' +
+      '<div id="gs" aria-hidden="true"><img src="apple-touch-icon.png" alt=""><div>Pronostici <em>Serie A</em></div><i></i></div>' +
+      '<div class="ns" id="ns" hidden role="dialog" aria-modal="true" aria-labelledby="nsb"><div class="nsp"><div class="nsh"><b id="nsb">Notifiche</b><button type="button" class="nsx" id="nsx" aria-label="Chiudi">✕</button></div></div></div>';
+    while (w.firstChild) document.body.appendChild(w.firstChild);
+    document.querySelector(".nsp").appendChild(app);
+    show(card('<p class="mu">Un attimo…</p>'));
+    $("gf").addEventListener("load", function () { setTimeout(splashOff, 4000); });
+    setTimeout(splashOff, 20000);
+    $("gf").src = gl;
+    $("nsx").onclick = sheetOff;
+    $("ns").addEventListener("click", function (e) { if (e.target === $("ns")) sheetOff(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") sheetOff(); });
+    window.addEventListener("message", function (e) {
+      var d = e.data;
+      if (!d || typeof d !== "object" || typeof d.pn !== "string" || !GS_RE.test(e.origin) || !fromGame(e.source)) return;
+      if (d.pn === "hi") { GW = e.source; GWO = e.origin; try { GW.postMessage({ pn: "ok", v: 7 }, GWO); } catch (x) {} setTimeout(splashOff, 300); return; }
+      if (e.source !== GW || e.origin !== GWO) return;
+      if (d.pn === "look") {
+        if (RGB_RE.test(d.top || "")) { document.documentElement.style.setProperty("--gt", d.top); var tc = $("tc"); if (tc) tc.setAttribute("content", d.top); }
+        if (RGB_RE.test(d.bot || "")) document.documentElement.style.setProperty("--gb", d.bot);
+      } else if (d.pn === "nt") sheetOn();
+    });
+    /* le notifiche di questa icona: se sono gia' attive le ricollego, se no la prima volta propongo di attivarle */
+    loadOneSignal().then(function () {
+      var st = state();
+      if (st === "on") { if (!OFF) relink(); return; }
+      if (st === "off" && LS.get("ask") !== "1") { LS.set("ask", "1"); setTimeout(sheetOn, 2500); }
+    }, function () {});
+  }
+  function sheetOn() {
+    var n = $("ns"); if (!n || !n.hidden) return;
+    n.hidden = false;
+    ready();
+    setTimeout(function () { try { $("nsx").focus(); } catch (e) {} }, 50);
+  }
+  function sheetOff() {
+    var n = $("ns"); if (!n || n.hidden) return;
+    n.hidden = true;
+    try { $("gf").focus(); } catch (e) {}
+  }
+  function told() { if (GW) try { GW.postMessage({ pn: "re" }, GWO); } catch (e) {} }
+
+  /* 7: come mettere il gioco sulla schermata Home (dal profilo del gioco: «Metti il gioco sulla Home») */
+  function homeScreen() {
+    var ht = $("ht"); if (ht) ht.textContent = "Sulla Home";
+    var top = '<div class="hm"><img src="apple-touch-icon.png" alt=""><div><b>Pronostici</b><span class="mu">il gioco e le notifiche in un\'icona sola</span></div></div>';
+    if (IOS) {
+      show(card("<h2>Ciao " + esc(WHO.nick) + "!</h2>" + top +
+        "<p>Metti il gioco sulla schermata Home: si apre a tutto schermo, già entrato col tuo nome, e da lì arrivano anche le notifiche.</p>" +
+        "<ol class=\"st\">" + (INAPP ? "<li>Tocca la <b>bussola</b> " + COMPASS + " in basso a destra: la pagina si apre in <b>Safari</b>.</li>" : "") +
+        "<li>Tocca <b>Condividi</b> " + SHARE + " (su iOS 26 lo trovi dopo aver toccato <b>«···»</b>).</li>" +
+        "<li>Scegli <b>«Aggiungi alla schermata Home»</b>, lascia acceso «Apri come app web» se c'è, poi tocca <b>Aggiungi</b>.</li>" +
+        "<li>Apri la nuova icona <b>Pronostici</b> dalla schermata Home. La prima volta ti propone le notifiche: tocca <b>«Attiva notifiche»</b> e poi <b>«Consenti»</b>.</li></ol>" +
+        "<p class=\"mu\">Avevi già l'icona <b>Notifiche</b> con la campanella? Da oggi apre anche lei il gioco: puoi tenerla. Se la cancelli per tenere solo quella nuova, attiva le notifiche nella nuova icona.</p>" +
+        "<p class=\"mu\">Non trovi «Aggiungi alla schermata Home»? Apri questa pagina con <b>Safari</b>. Serve iOS 16.4 o più recente.</p>"));
+      return;
+    }
+    show(card("<h2>Ciao " + esc(WHO.nick) + "!</h2>" + top +
+      "<p>Metti il gioco sulla schermata Home: si apre a tutto schermo, già entrato col tuo nome, e da lì arrivano anche le notifiche.</p>" +
+      "<button class=\"btn\" id=\"ins\" hidden>Installa l'app</button>" +
+      "<ol class=\"st\"><li>Apri questa pagina con <b>Chrome</b>.</li><li>Tocca i <b>tre puntini</b> " + DOTS + " in alto a destra.</li>" +
+      "<li>Scegli <b>«Aggiungi a schermata Home»</b> o <b>«Installa app»</b>, poi conferma.</li>" +
+      "<li>Apri l'icona <b>Pronostici</b>: la prima volta ti propone le notifiche, tocca <b>«Attiva notifiche»</b> e poi <b>«Consenti»</b>.</li></ol>" +
+      "<p class=\"mu\">Se avevi già l'icona delle notifiche, si aggiorna da sola nel giro di qualche giorno e apre anche lei il gioco.</p>"));
+    var b = $("ins");
+    if (BIP) b.hidden = false;
+    b.onclick = function () { if (!BIP) return; var p = BIP; BIP = null; b.hidden = true; try { p.prompt(); } catch (e) {} };
   }
 
   function problem(e) {
@@ -169,11 +287,11 @@ ul.pl li{margin:6px 0}
   function iosHome() {
     show(card("<h2>Ciao " + esc(WHO.nick) + "!</h2>" +
       (INAPP ? "<p>Questa pagina è aperta <b>dentro l'app dei pronostici</b> (vedi la ✕ in alto): da qui l'iPhone non permette le notifiche. Ci vuole un minuto, una volta sola:</p>"
-             : "<p>Su iPhone le notifiche arrivano solo dall'<b>icona sulla schermata Home</b>. Ci vuole un minuto, una volta sola:</p>") +
+             : "<p>Su iPhone le notifiche arrivano solo dall'<b>icona sulla schermata Home</b>, che apre anche il gioco a tutto schermo. Ci vuole un minuto, una volta sola:</p>") +
       "<ol class=\"st\">" + (INAPP ? "<li>Tocca la <b>bussola</b> " + COMPASS + " in basso a destra: la pagina si apre in <b>Safari</b>.</li>" : "") +
       "<li>Tocca <b>Condividi</b> " + SHARE + " (su iOS 26 lo trovi dopo aver toccato <b>«···»</b>).</li>" +
       "<li>Scegli <b>«Aggiungi alla schermata Home»</b>, lascia acceso «Apri come app web» se c'è, poi tocca <b>Aggiungi</b>.</li>" +
-      "<li>Apri la nuova icona <b>Notifiche</b> (la campanella verde) dalla schermata Home: si apre a tutto schermo, senza ✕. Tocca <b>«Attiva notifiche»</b> e poi <b>«Consenti»</b>.</li></ol>" +
+      "<li>Apri la nuova icona <b>Pronostici</b> dalla schermata Home: si apre il gioco a tutto schermo, già entrato col tuo nome. La prima volta ti propone le notifiche: tocca <b>«Attiva notifiche»</b> e poi <b>«Consenti»</b>.</li></ol>" +
       "<p class=\"mu\">Non trovi «Aggiungi alla schermata Home»? Apri questa pagina con <b>Safari</b>. Serve iOS 16.4 o più recente.</p>" +
       "<button class=\"btn alt\" id=\"cp\">Copia il mio link (serve solo se l'icona te lo chiede)</button><p class=\"mu\" id=\"msg\"></p>"));
     $("cp").onclick = function () {
@@ -222,8 +340,8 @@ ul.pl li{margin:6px 0}
     else offScreen();
   }
   function unblock() {
-    return IOS ? "<p><b>Se in alto vedi una ✕ e l'indirizzo della pagina</b>, sei dentro un'altra app: tocca la bussola " + COMPASS + " in basso a destra, in Safari tocca Condividi → «Aggiungi alla schermata Home», poi apri la nuova icona <b>Notifiche</b> e tocca «Attiva notifiche».</p>" +
-      "<p>Se invece sei già nell'icona della Home: apri <b>Impostazioni</b> → <b>Notifiche</b>, cerca l'icona di questa pagina (<b>Notifiche</b> o <b>Pronostici</b>) e accendi <b>Consenti notifiche</b>, poi chiudi e riapri l'icona e tocca «Riprova».</p>" +
+    return IOS ? "<p><b>Se in alto vedi una ✕ e l'indirizzo della pagina</b>, sei dentro un'altra app: tocca la bussola " + COMPASS + " in basso a destra, in Safari tocca Condividi → «Aggiungi alla schermata Home», poi apri la nuova icona <b>Pronostici</b> e tocca «Attiva notifiche».</p>" +
+      "<p>Se invece sei già nell'icona della Home: apri <b>Impostazioni</b> → <b>Notifiche</b>, cerca l'icona (<b>Pronostici</b>, o <b>Notifiche</b> se è quella vecchia con la campanella) e accendi <b>Consenti notifiche</b>, poi chiudi e riapri l'icona e tocca «Riprova».</p>" +
       "<p class=\"mu\">Se nell'elenco delle notifiche non c'è, cancella l'icona dalla schermata Home, aggiungila di nuovo da Safari e tocca «Attiva notifiche».</p>"
       : "<p>Tocca il lucchetto accanto all'indirizzo → <b>Notifiche</b> → <b>Consenti</b>, poi ricarica la pagina e tocca «Riprova».</p>";
   }
@@ -263,7 +381,7 @@ ul.pl li{margin:6px 0}
         return api({ nt: "on", p: platform() });
       }).then(function (r) {
         if (!r || !r.ok) throw new Error(r && r.e ? r.e : "il server non ha confermato");
-        WHO.on = 1; keep(WHO);
+        WHO.on = 1; keep(WHO); told();
         onScreen(true);
       });
     }).catch(function (e) {
@@ -272,14 +390,14 @@ ul.pl li{margin:6px 0}
     });
   }
   function relink() {                                       /* gia' attive su questo telefono: mi assicuro che il server lo sappia */
-    Promise.resolve(OS.login(WHO.ext)).then(function () { if (!WHO.on) return api({ nt: "on", p: platform() }).then(function (r) { if (r && r.ok) WHO.on = 1; }); }).catch(function () {});
+    Promise.resolve(OS.login(WHO.ext)).then(function () { if (!WHO.on) return api({ nt: "on", p: platform() }).then(function (r) { if (r && r.ok) { WHO.on = 1; told(); } }); }).catch(function () {});
   }
   function onScreen(first) {
     var L = (WHO.last || []).map(function (x) { return "<li><b>" + esc(x.ti) + "</b>" + esc(x.b).replace(/\n/g, "<br>") + "<br><small>" + esc(when(x.t)) + "</small></li>"; }).join("");
     show(card("<h2 class=\"ok\">✅ Notifiche attive</h2><p>" + (first ? "Fatto! Ti mando subito una notifica di prova." : "Ciao " + esc(WHO.nick) + ", su questo telefono le notifiche sono attive.") + "</p>" +
       (OFF ? "<p class=\"err\">Il sito dei pronostici adesso non risponde" + (CASA_RE.test(S) ? " (forse è spento il computer che lo tiene acceso)" : "") + ": le notifiche restano attive e ripartono appena torna.</p>" : "") +
-      (IOS ? "<p class=\"mu\">Lascia l'icona Notifiche sulla schermata Home: se la cancelli le notifiche si fermano.</p>" : "") +
-      (WHO.link ? "<a class=\"btn\" href=\"" + esc(WHO.link) + "\" target=\"_blank\" rel=\"noopener\">Apri i pronostici</a>" : "") +
+      (IOS ? "<p class=\"mu\">Lascia l'icona sulla schermata Home: se la cancelli, le notifiche di quell'icona si fermano.</p>" : "") +
+      (WHO.link && !GAME ? "<a class=\"btn\" href=\"" + esc(WHO.link) + "\" target=\"_blank\" rel=\"noopener\">Apri i pronostici</a>" : "") +
       "<button class=\"btn alt\" id=\"pv\">Mandami una prova</button><p class=\"mu\" id=\"msg\"></p>") +
       (L ? card("<h2>Ultimi avvisi</h2><ul class=\"last\">" + L + "</ul>") : ""));
     $("pv").onclick = function () { test(0); };
