@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Pronostici">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a8f50" id="tc">
+<script>try{if(navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))document.documentElement.className+=" sa"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -68,6 +69,11 @@ body.game>header,body.game>footer{display:none}
 #gs i{position:relative;display:block;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}
 #gs i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:2px;background:#fff;animation:gsi 1.1s ease-in-out infinite}
 #gs.out{opacity:0;pointer-events:none}
+#gs.pre{display:none}
+html.sa #gs.pre{display:flex}
+/* 8: il gioco a tutto schermo, le fasce sopra e sotto non servono */
+body.gfs #gt,body.gfs #gb{display:none}
+#sap{position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 @keyframes gsi{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 .ns{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5);animation:nsf .2s ease-out}
 .ns[hidden]{display:none}
@@ -85,9 +91,11 @@ body.game>header,body.game>footer{display:none}
 </style>
 </head>
 <body>
+<div id="gs" class="pre" aria-hidden="true"><img src="apple-touch-icon.png" alt=""><div>Pronostici <em>Serie A</em></div><i></i></div>
+<div id="sap"></div>
 <header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1 id="ht">Notifiche</h1></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
-<footer>Paginetta notifiche · versione 7</footer>
+<footer>Paginetta notifiche · versione 8</footer>
 <script>
 (function () {
   "use strict";
@@ -102,7 +110,7 @@ body.game>header,body.game>footer{display:none}
   function okSrv(s) { return GAS_RE.test(s || "") || CASA_RE.test(s || ""); }
   var TOK_RE = /^[0-9a-f]{8}\.[A-Za-z0-9_-]{16}$/;
   var Q = new URLSearchParams(location.search);
-  var S = "", T = "", GO = Q.get("go") === "1", HOME = Q.get("home") === "1", GAME = false, GW = null, GWO = "", BIP = null;
+  var S = "", T = "", GO = Q.get("go") === "1", HOME = Q.get("home") === "1", GAME = false, GW = null, GWO = "", FS = false, INS = "", BIP = null;
   var UA = navigator.userAgent || "";
   var IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var STANDALONE = window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -121,7 +129,8 @@ body.game>header,body.game>footer{display:none}
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function card(h) { return '<div class="cd">' + h + "</div>"; }
-  function show(h) { $("app").innerHTML = h; }
+  function show(h, wait) { $("app").innerHTML = h; if (!wait && !GAME) preOff(); }
+  function preOff() { var g = $("gs"); if (!g || g.className !== "pre") return; g.className = "pre out"; setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400); }
   function when(t) { try { return new Date(t).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function useLink(s, t) {
     if (!okSrv(s) || !TOK_RE.test(t || "")) return false;
@@ -155,7 +164,8 @@ body.game>header,body.game>footer{display:none}
   function start() {
     if (!S || !T) return noLink();
     OFF = "";
-    show(card('<p class="mu">Un attimo…</p>'));
+    show(card('<p class="mu">Un attimo…</p>'), 1);
+    setTimeout(function () { if (!GAME) preOff(); }, 15000);
     api({ nt: "who" }).then(function (w) {
       if (!w || !w.ok) return problem(w && w.e);
       WHO = w; keep(w);
@@ -194,8 +204,9 @@ body.game>header,body.game>footer{display:none}
     document.body.className = "game";
     var app = $("app"), w = document.createElement("div");
     w.innerHTML = '<div id="gw"><div id="gt"></div><iframe id="gf" title="Pronostici Serie A" allow="clipboard-write; web-share; fullscreen; autoplay"></iframe><div id="gb"></div></div>' +
-      '<div id="gs" aria-hidden="true"><img src="apple-touch-icon.png" alt=""><div>Pronostici <em>Serie A</em></div><i></i></div>' +
+      ($("gs") ? '' : '<div id="gs" aria-hidden="true"><img src="apple-touch-icon.png" alt=""><div>Pronostici <em>Serie A</em></div><i></i></div>') +
       '<div class="ns" id="ns" hidden role="dialog" aria-modal="true" aria-labelledby="nsb"><div class="nsp"><div class="nsh"><b id="nsb">Notifiche</b><button type="button" class="nsx" id="nsx" aria-label="Chiudi">✕</button></div></div></div>';
+    if ($("gs")) $("gs").className = "";
     while (w.firstChild) document.body.appendChild(w.firstChild);
     document.querySelector(".nsp").appendChild(app);
     show(card('<p class="mu">Un attimo…</p>'));
@@ -208,7 +219,7 @@ body.game>header,body.game>footer{display:none}
     window.addEventListener("message", function (e) {
       var d = e.data;
       if (!d || typeof d !== "object" || typeof d.pn !== "string" || !GS_RE.test(e.origin) || !fromGame(e.source)) return;
-      if (d.pn === "hi") { GW = e.source; GWO = e.origin; try { GW.postMessage({ pn: "ok", v: 7 }, GWO); } catch (x) {} setTimeout(splashOff, 300); return; }
+      if (d.pn === "hi") { GW = e.source; GWO = e.origin; try { GW.postMessage({ pn: "ok", v: 8 }, GWO); } catch (x) {} if (d.fs === 1) { FS = true; INS = ""; document.body.classList.add("gfs"); ins(); } setTimeout(splashOff, 300); return; }
       if (e.source !== GW || e.origin !== GWO) return;
       if (d.pn === "look") {
         if (RGB_RE.test(d.top || "")) { document.documentElement.style.setProperty("--gt", d.top); var tc = $("tc"); if (tc) tc.setAttribute("content", d.top); }
@@ -222,6 +233,15 @@ body.game>header,body.game>footer{display:none}
       if (st === "off" && LS.get("ask") !== "1") { LS.set("ask", "1"); setTimeout(sheetOn, 2500); }
     }, function () {});
   }
+  function ins() {
+    if (!FS || !GW) return;
+    var p = $("sap"), c = p ? getComputedStyle(p) : null, n = function (v) { v = parseFloat(v); return v >= 0 && v <= 200 ? Math.round(v) : 0; };
+    var o = { pn: "ins", t: c ? n(c.paddingTop) : 0, r: c ? n(c.paddingRight) : 0, b: c ? n(c.paddingBottom) : 0, l: c ? n(c.paddingLeft) : 0 }, k = [o.t, o.r, o.b, o.l].join();
+    if (k === INS) return; INS = k;
+    try { GW.postMessage(o, GWO); } catch (e) {}
+  }
+  window.addEventListener("resize", function () { setTimeout(ins, 150); });
+  window.addEventListener("orientationchange", function () { setTimeout(ins, 400); });
   function sheetOn() {
     var n = $("ns"); if (!n || !n.hidden) return;
     n.hidden = false;
