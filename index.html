@@ -57,9 +57,10 @@ ul.pl{padding-left:20px}
 ul.pl li{margin:6px 0}
 [hidden]{display:none!important}
 /* 7: il gioco a tutto schermo dentro l'icona */
-body.game{position:fixed;inset:0;overflow:hidden;background:var(--gt,#0a8f50)}
+body.game{position:fixed;inset:0;overflow:hidden;background:var(--gb,var(--gt,#0a8f50))}
 body.game>header,body.game>footer{display:none}
-#gw{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--gt,#0a8f50)}
+#gw{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--gb,var(--gt,#0a8f50))}
+/* 8.1: se sotto il gioco resta uno spazio, ha il colore del fondo della pagina, non quello della testata */
 #gt{flex:none;height:env(safe-area-inset-top,0px);background:var(--gt,#0a8f50);transition:background .3s}
 #gf{flex:1;display:block;width:100%;min-height:0;border:0;background:#eef3ef}
 #gb{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--gb,#ffffff);transition:background .3s}
@@ -95,7 +96,7 @@ body.gfs #gt,body.gfs #gb{display:none}
 <div id="sap"></div>
 <header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1 id="ht">Notifiche</h1></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
-<footer>Paginetta notifiche · versione 8</footer>
+<footer>Paginetta notifiche · versione 8.1</footer>
 <script>
 (function () {
   "use strict";
@@ -208,6 +209,7 @@ body.gfs #gt,body.gfs #gb{display:none}
       '<div class="ns" id="ns" hidden role="dialog" aria-modal="true" aria-labelledby="nsb"><div class="nsp"><div class="nsh"><b id="nsb">Notifiche</b><button type="button" class="nsx" id="nsx" aria-label="Chiudi">✕</button></div></div></div>';
     if ($("gs")) $("gs").className = "";
     while (w.firstChild) document.body.appendChild(w.firstChild);
+    fit(); setTimeout(fit, 500); setTimeout(fit, 2000);
     document.querySelector(".nsp").appendChild(app);
     show(card('<p class="mu">Un attimo…</p>'));
     $("gf").addEventListener("load", function () { setTimeout(splashOff, 4000); });
@@ -240,8 +242,17 @@ body.gfs #gt,body.gfs #gb{display:none}
     if (k === INS) return; INS = k;
     try { GW.postMessage(o, GWO); } catch (e) {}
   }
-  window.addEventListener("resize", function () { setTimeout(ins, 150); });
-  window.addEventListener("orientationchange", function () { setTimeout(ins, 400); });
+  /* 8.1: nell'icona sulla Home alcuni iPhone danno al riquadro «fisso» un'altezza piu' corta dello schermo (manca la fascia
+     dell'ora): il gioco non arrivava al bordo in basso e sotto restava una striscia. Qui lo allungo fino al bordo. */
+  function fit() {
+    var g = $("gw"); if (!g || !STANDALONE) return;
+    g.style.height = ""; g.style.bottom = "";
+    var land = window.innerWidth > window.innerHeight, sw = screen.width, sh = screen.height;
+    var H = land ? Math.min(sw, sh) : Math.max(sw, sh), r = g.getBoundingClientRect(), gap = H - r.height;
+    if (r.top === 0 && gap >= 16 && gap <= 90) { g.style.bottom = "auto"; g.style.height = H + "px"; }
+  }
+  window.addEventListener("resize", function () { setTimeout(ins, 150); setTimeout(fit, 150); });
+  window.addEventListener("orientationchange", function () { setTimeout(ins, 400); setTimeout(fit, 400); });
   function sheetOn() {
     var n = $("ns"); if (!n || !n.hidden) return;
     n.hidden = false;
