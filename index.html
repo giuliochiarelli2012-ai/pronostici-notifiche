@@ -96,7 +96,7 @@ body.gfs #gt,body.gfs #gb{display:none}
 <div id="sap"></div>
 <header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1 id="ht">Notifiche</h1></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
-<footer>Paginetta notifiche · versione 8.1</footer>
+<footer>Paginetta notifiche · versione 8.2</footer>
 <script>
 (function () {
   "use strict";
@@ -227,6 +227,7 @@ body.gfs #gt,body.gfs #gb{display:none}
         if (RGB_RE.test(d.top || "")) { document.documentElement.style.setProperty("--gt", d.top); var tc = $("tc"); if (tc) tc.setAttribute("content", d.top); }
         if (RGB_RE.test(d.bot || "")) document.documentElement.style.setProperty("--gb", d.bot);
       } else if (d.pn === "nt") sheetOn();
+      else if (d.pn === "badge") badge(d.n);
     });
     /* le notifiche di questa icona: se sono gia' attive le ricollego, se no la prima volta propongo di attivarle */
     loadOneSignal().then(function () {
@@ -234,6 +235,14 @@ body.gfs #gt,body.gfs #gb{display:none}
       if (st === "on") { if (!OFF) relink(); return; }
       if (st === "off" && LS.get("ask") !== "1") { LS.set("ask", "1"); setTimeout(sheetOn, 2500); }
     }, function () {});
+  }
+  /* 8.2: il numero dei pronostici che mancano sull'icona della Home */
+  function badge(n) {
+    n = Math.floor(Number(n)); if (!(n >= 0 && n <= 99)) return;
+    try {
+      if (!navigator.setAppBadge) return;
+      if (n > 0) navigator.setAppBadge(n).catch(function () {}); else navigator.clearAppBadge().catch(function () {});
+    } catch (x) {}
   }
   function ins() {
     if (!FS || !GW) return;
