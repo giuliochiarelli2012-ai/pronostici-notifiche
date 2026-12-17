@@ -62,7 +62,7 @@ body.game>header,body.game>footer{display:none}
 #gw{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--gb,var(--gt,#0a8f50))}
 /* 8.1: se sotto il gioco resta uno spazio, ha il colore del fondo della pagina, non quello della testata */
 #gt{flex:none;height:env(safe-area-inset-top,0px);background:var(--gt,#0a8f50);transition:background .3s}
-#gf{flex:1;display:block;width:100%;min-height:0;border:0;background:#eef3ef}
+#gf{flex:1;display:block;width:100%;min-height:0;border:0;background:var(--gb,#eef3ef)}
 #gb{flex:none;height:env(safe-area-inset-bottom,0px);background:var(--gb,#ffffff);transition:background .3s}
 #gs{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(160deg,#0a8f50,#05442a);color:#fff;font:800 22px/1.1 var(--fd);letter-spacing:.05em;text-transform:uppercase;transition:opacity .3s}
 #gs img{width:112px;height:112px;border-radius:26px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
@@ -96,7 +96,7 @@ body.gfs #gt,body.gfs #gb{display:none}
 <div id="sap"></div>
 <header><div class="w"><img src="icon-192.png" alt=""><div><p>Pronostici Serie A</p><h1 id="ht">Notifiche</h1></div></div></header>
 <main id="app"><div class="cd"><p class="mu">Un attimo…</p></div></main>
-<footer>Paginetta notifiche · versione 8.2</footer>
+<footer>Paginetta notifiche · versione 8.3</footer>
 <script>
 (function () {
   "use strict";
@@ -111,7 +111,7 @@ body.gfs #gt,body.gfs #gb{display:none}
   function okSrv(s) { return GAS_RE.test(s || "") || CASA_RE.test(s || ""); }
   var TOK_RE = /^[0-9a-f]{8}\.[A-Za-z0-9_-]{16}$/;
   var Q = new URLSearchParams(location.search);
-  var S = "", T = "", GO = Q.get("go") === "1", HOME = Q.get("home") === "1", GAME = false, GW = null, GWO = "", FS = false, INS = "", BIP = null;
+  var S = "", T = "", GO = Q.get("go") === "1", HOME = Q.get("home") === "1", GAME = false, GW = null, GWO = "", FS = false, INS = "", BIP = null, GAP = 0;
   var UA = navigator.userAgent || "";
   var IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var STANDALONE = window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -247,18 +247,28 @@ body.gfs #gt,body.gfs #gb{display:none}
   function ins() {
     if (!FS || !GW) return;
     var p = $("sap"), c = p ? getComputedStyle(p) : null, n = function (v) { v = parseFloat(v); return v >= 0 && v <= 200 ? Math.round(v) : 0; };
-    var o = { pn: "ins", t: c ? n(c.paddingTop) : 0, r: c ? n(c.paddingRight) : 0, b: c ? n(c.paddingBottom) : 0, l: c ? n(c.paddingLeft) : 0 }, k = [o.t, o.r, o.b, o.l].join();
+    var o = { pn: "ins", t: c ? n(c.paddingTop) : 0, r: c ? n(c.paddingRight) : 0, b: c ? Math.max(0, n(c.paddingBottom) - GAP) : 0, l: c ? n(c.paddingLeft) : 0 }, k = [o.t, o.r, o.b, o.l].join();
     if (k === INS) return; INS = k;
     try { GW.postMessage(o, GWO); } catch (e) {}
   }
-  /* 8.1: nell'icona sulla Home alcuni iPhone danno al riquadro «fisso» un'altezza piu' corta dello schermo (manca la fascia
-     dell'ora): il gioco non arrivava al bordo in basso e sotto restava una striscia. Qui lo allungo fino al bordo. */
+  /* 8.3: nell'icona sulla Home alcuni iPhone danno al riquadro «fisso» un'altezza piu' corta dello schermo (manca la fascia
+     dell'ora). La 8.1 allungava il gioco fino al bordo, ma su questi iPhone la parte allungata non si vede: la barra in basso
+     del gioco finiva li' sotto e le scritte sparivano. Ora il gioco resta dentro la parte visibile; lo spazio che avanza sotto
+     ha il colore della barra del gioco, e il gioco non aggiunge altro spazio per la riga di casa, che sta gia' in quella fascia. */
   function fit() {
-    var g = $("gw"); if (!g || !STANDALONE) return;
+    var g = $("gw"); if (!g) return;
     g.style.height = ""; g.style.bottom = "";
-    var land = window.innerWidth > window.innerHeight, sw = screen.width, sh = screen.height;
-    var H = land ? Math.min(sw, sh) : Math.max(sw, sh), r = g.getBoundingClientRect(), gap = H - r.height;
-    if (r.top === 0 && gap >= 16 && gap <= 90) { g.style.bottom = "auto"; g.style.height = H + "px"; }
+    var gap = 0;
+    if (STANDALONE) {
+      var land = window.innerWidth > window.innerHeight, sw = screen.width, sh = screen.height;
+      var H = land ? Math.min(sw, sh) : Math.max(sw, sh), r = g.getBoundingClientRect(), d = H - r.height;
+      if (r.top === 0 && d >= 16 && d <= 90) gap = Math.round(d);
+    }
+    if (gap === GAP) return;
+    GAP = gap;
+    var b = $("gb"), p = $("sap"), sb = p ? parseFloat(getComputedStyle(p).paddingBottom) || 0 : 0;
+    if (b) b.style.height = gap ? Math.max(0, Math.round(sb) - gap) + "px" : "";
+    ins();
   }
   window.addEventListener("resize", function () { setTimeout(ins, 150); setTimeout(fit, 150); });
   window.addEventListener("orientationchange", function () { setTimeout(ins, 400); setTimeout(fit, 400); });
